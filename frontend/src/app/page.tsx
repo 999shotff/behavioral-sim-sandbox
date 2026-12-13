@@ -50,9 +50,11 @@ export default function GlassBoxDashboardPage() {
         ANALYTICAL_CONTRARIAN: 10000,
       };
       for (const row of bankrollRes.value) {
-        if (row.archetype in point) {
-          (point as Record<string, number>)[row.archetype] = Number(row.avg_balance);
-        }
+        const val = Number(row.avg_balance);
+        if (row.archetype === "LOSS_AVERSE_CONSERVATIVE") point.LOSS_AVERSE_CONSERVATIVE = val;
+        else if (row.archetype === "MARTINGALE_CHASER") point.MARTINGALE_CHASER = val;
+        else if (row.archetype === "FOMO_HERD_FOLLOWER") point.FOMO_HERD_FOLLOWER = val;
+        else if (row.archetype === "ANALYTICAL_CONTRARIAN") point.ANALYTICAL_CONTRARIAN = val;
       }
       setBankrollSeries((prev) => {
         if (prev.some((p) => p.round === point.round)) return prev;
