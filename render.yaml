@@ -1,0 +1,51 @@
+databases:
+  - name: sim-postgres
+    databaseName: behavioral_sandbox
+    user: sim_researcher
+    plan: free
+
+services:
+  - type: keyvalue
+    name: sim-redis
+    plan: free
+    ipAllowList: []
+
+  - type: web
+    name: sim-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sim-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: sim-redis
+          property: connectionString
+      - key: DEFAULT_RNG_MODE
+        value: CSPRNG
+      - key: DEFAULT_RAKE_RATE
+        value: "0.02"
+      - key: CORS_ORIGINS
+        value: https://sim-frontend.onrender.com
+      - key: LAYA_BASE_URL
+        sync: false
+      - key: MIROFISH_API_URL
+        sync: false
+
+  - type: web
+    name: sim-frontend
+    runtime: docker
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    plan: free
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        value: https://sim-backend.onrender.com
+      - key: NEXT_PUBLIC_WS_URL
+        value: wss://sim-backend.onrender.com/ws/telemetry

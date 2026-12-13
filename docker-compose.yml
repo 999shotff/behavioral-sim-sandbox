@@ -1,0 +1,103 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sim-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sim_researcher}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sim_local_only_password}
+      POSTGRES_DB: ${POSTGRES_DB:-behavioral_sandbox}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sim_researcher} -d ${POSTGRES_DB:-behavioral_sandbox}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: sim-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  laya-serve:
+    build:
+      context: https://github.com/NandhaKishorM/laya.git#main
+    container_name: sim-laya-serve
+    restart: unless-stopped
+    command: ["laya-serve"]
+    environment:
+      HF_HOME: /home/laya/.cache/huggingface
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
+      LAYA_DEFAULT_MODEL: ${LAYA_DEFAULT_MODEL:-english}
+      LAYA_PRELOAD: ${LAYA_PRELOAD:-1}
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - laya_hf_cache:/home/laya/.cache/huggingface
+
+  mirofish:
+    image: ghcr.io/666ghj/mirofish:latest
+    container_name: sim-mirofish
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:5001:5001"
+    volumes:
+      - ./mirofish/uploads:/app/backend/uploads
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sim-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-sim_researcher}:${POSTGRES_PASSWORD:-sim_local_only_password}@postgres:5432/${POSTGRES_DB:-behavioral_sandbox}
+      REDIS_URL: redis://redis:6379/0
+      LAYA_BASE_URL: http://laya-serve:8000
+      MIROFISH_API_URL: http://mirofish:5001
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend/app:/app/app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sim-frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8000/ws/telemetry}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pg_data:
+  redis_data:
+  laya_hf_cache:

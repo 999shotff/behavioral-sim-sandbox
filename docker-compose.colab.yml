@@ -1,0 +1,15 @@
+# Hybrid Colab GPU Override:
+# Keeps PostgreSQL, Redis, FastAPI, and Next.js local while routing Laya, MatrAIx,
+# and MiroFish over the multiplexed google-colab-cli SSH tunnel.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.colab.yml up -d postgres redis backend frontend
+
+services:
+  backend:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      LAYA_BASE_URL: http://host.docker.internal:8001
+      MIROFISH_API_URL: http://host.docker.internal:5001
+      LLM_BASE_URL: http://host.docker.internal:8002/v1
